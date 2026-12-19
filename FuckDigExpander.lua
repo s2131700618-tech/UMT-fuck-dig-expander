@@ -22,8 +22,10 @@ screenGui.Name = "SwitchPanelGui"
 screenGui.ResetOnSpawn = false
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.DisplayOrder = 999
+screenGui.IgnoreGuiInset = true -- 忽略頂部狀態列偏移，讓座標計算更精準
 screenGui.Parent = playerGui
 
+-- 具備螢幕最大邊界限制的拖曳函式
 local function makeDraggable(dragHandle, targetFrame)
 	local dragging = false
 	local dragOrigin = nil
@@ -45,20 +47,31 @@ local function makeDraggable(dragHandle, targetFrame)
 	UserInputService.InputChanged:Connect(function(input)
 		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
 			local delta = input.Position - dragOrigin
-			targetFrame.Position = UDim2.new(
-				frameOrigin.X.Scale,
-				frameOrigin.X.Offset + delta.X,
-				frameOrigin.Y.Scale,
-				frameOrigin.Y.Offset + delta.Y
-			)
+			local viewportSize = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1920, 1080)
+			local frameSize = targetFrame.AbsoluteSize
+
+			-- 換算目前實際像素座標
+			local currentX = (frameOrigin.X.Scale * viewportSize.X) + frameOrigin.X.Offset + delta.X
+			local currentY = (frameOrigin.Y.Scale * viewportSize.Y) + frameOrigin.Y.Offset + delta.Y
+
+			-- 計算最大允許座標（螢幕寬高 - UI 自身寬高）
+			local maxX = math.max(0, viewportSize.X - frameSize.X)
+			local maxY = math.max(0, viewportSize.Y - frameSize.Y)
+
+			-- 限制在 0 到最大座標之間
+			local clampedX = math.clamp(currentX, 0, maxX)
+			local clampedY = math.clamp(currentY, 0, maxY)
+
+			targetFrame.Position = UDim2.new(0, clampedX, 0, clampedY)
 		end
 	end)
 end
 
+-- 懸浮開關按鈕：預設貼齊螢幕右側（距離右邊 16px，距離頂部 15%）
 local floatBtn = Instance.new("TextButton")
 floatBtn.Name = "FloatingToggleBtn"
 floatBtn.Size = UDim2.new(0, 88, 0, 36)
-floatBtn.Position = UDim2.new(0.62, 0, 0.16, 0)
+floatBtn.Position = UDim2.new(1, -104, 0.15, 0)
 floatBtn.BackgroundColor3 = Color3.fromRGB(45, 110, 210)
 floatBtn.BorderSizePixel = 0
 floatBtn.Text = "Toggle"
@@ -74,8 +87,8 @@ floatCorner.Parent = floatBtn
 
 local frame = Instance.new("Frame")
 frame.Name = "Panel"
-frame.Size = UDim2.new(0, 224, 0, 212)
-frame.Position = UDim2.new(0.62, 0, 0.24, 0)
+frame.Size = UDim2.new(0, 300, 0, 212)
+frame.Position = UDim2.new(0.5, -150, 0.5, -106)
 frame.BackgroundColor3 = Color3.fromRGB(24, 27, 33)
 frame.BorderSizePixel = 2
 frame.BorderColor3 = Color3.fromRGB(130, 140, 160)
@@ -196,6 +209,7 @@ floatBtn.MouseButton1Click:Connect(function()
 	frame.Visible = not frame.Visible
 	if frame.Visible then
 		floatBtn.BackgroundColor3 = Color3.fromRGB(45, 110, 210)
+		frame.Position = UDim2.new(0.5, -150, 0.5, -106)
 	else
 		floatBtn.BackgroundColor3 = Color3.fromRGB(90, 95, 110)
 	end
@@ -293,7 +307,7 @@ end)
 box.FocusLost:Connect(function()
 	local n = tonumber(box.Text)
 	if n and n > 0 then
-		rangeValue = math.clamp(n, 1, 100)
+		rangeValue = math.clamp(n, 1, 1000)
 	end
 	box.Text = tostring(rangeValue)
 	if enabled then
@@ -304,7 +318,7 @@ end)
 speedBox.FocusLost:Connect(function()
 	local n = tonumber(speedBox.Text)
 	if n and n >= 0 then
-		speedValue = math.clamp(n, 0, 10)
+		speedValue = math.clamp(n, 0, 100)
 	end
 	speedBox.Text = tostring(speedValue)
 	if enabled then
@@ -315,7 +329,7 @@ end)
 hardBox.FocusLost:Connect(function()
 	local n = tonumber(hardBox.Text)
 	if n and n >= 0 then
-		hardnessValue = math.clamp(n, 0, 10)
+		hardnessValue = math.clamp(n, 0, 100)
 	end
 	hardBox.Text = tostring(hardnessValue)
 	if enabled then
