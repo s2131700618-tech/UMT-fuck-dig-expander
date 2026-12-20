@@ -358,7 +358,9 @@ box.FocusLost:Connect(function()
 		rangeValue = math.clamp(n, 1, 1000)
 	end
 	box.Text = tostring(rangeValue)
-	rangeBtn.Text = "範圍：開 (" .. tostring(rangeValue) .. ")"
+	if rangeEnabled then
+		rangeBtn.Text = "範圍：開 (" .. tostring(rangeValue) .. ")"
+	end
 	if rangeEnabled then
 		applyRangeOnce()
 	end
