@@ -1,8 +1,35 @@
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+local LocalizationService = game:GetService("LocalizationService")
+local RunService = game:GetService("RunService")
 
 local localPlayer = Players.LocalPlayer
 local playerGui = localPlayer:WaitForChild("PlayerGui")
+
+local messages = {
+	[1] = {
+		"範圍：開",
+		"範圍：關",
+		"速度/強度：開",
+		"速度/強度：關",
+		"左：DrillSpeedPct / 右：DrillHardnessPct",
+		"範圍上限 1000 / 速強上限 100 / 螢幕邊界限制",
+		"  Ultra 挖掘擴大器 V0.21Ω",
+	},
+	[2] = {
+		"Range: On",
+		"Range: Off",
+		"Speed/Intensity: On",
+		"Speed/Intensity: Off",
+		"Left: DrillSpeedPct / Right: DrillHardnessPct",
+		"Max Range 1000 / Max Speed/Intensity 100 / Screen Limit",
+		"  Ultra Drill Amplifier V0.21Ω",
+	},
+}
+
+local localeLower = string.lower(tostring(LocalizationService.RobloxLocaleId or ""))
+local langIndex = (string.find(localeLower, "zh", 1, true) ~= nil) and 1 or 2
+local langText = messages[langIndex]
 
 local oldGui = playerGui:FindFirstChild("SwitchPanelGui")
 if oldGui then
@@ -16,6 +43,16 @@ local hardnessValue = 0.93
 
 local rangeEnabled = false
 local perfEnabled = false
+
+-- 4 種顏色單一循環變換（1 -> 2 -> 3 -> 4 -> 1）
+local PALETTE_4 = {
+	Color3.fromRGB(56, 139, 253),  -- 1
+	Color3.fromRGB(46, 185, 125),  -- 2
+	Color3.fromRGB(235, 130, 45),  -- 3
+	Color3.fromRGB(165, 90, 235),  -- 4
+}
+
+local colorCycleSpeed = 0.5 -- 每秒走幾段顏色過渡
 
 local savedSizes = {}
 local savedPerfAttrs = {}
@@ -37,10 +74,7 @@ local function clampToScreen(targetFrame, targetX, targetY)
 	local maxX = math.max(0, viewSize.X - frameSize.X)
 	local maxY = math.max(0, viewSize.Y - frameSize.Y)
 
-	local clampedX = math.clamp(targetX, minX, maxX)
-	local clampedY = math.clamp(targetY, minY, maxY)
-
-	return UDim2.new(0, clampedX, 0, clampedY)
+	return UDim2.new(0, math.clamp(targetX, minX, maxX), 0, math.clamp(targetY, minY, maxY))
 end
 
 local function makeDraggable(dragHandle, targetFrame)
@@ -64,9 +98,7 @@ local function makeDraggable(dragHandle, targetFrame)
 	UserInputService.InputChanged:Connect(function(input)
 		if dragging and frameOriginAbs and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
 			local delta = input.Position - dragOrigin
-			local nextX = frameOriginAbs.X + delta.X
-			local nextY = frameOriginAbs.Y + delta.Y
-			targetFrame.Position = clampToScreen(targetFrame, nextX, nextY)
+			targetFrame.Position = clampToScreen(targetFrame, frameOriginAbs.X + delta.X, frameOriginAbs.Y + delta.Y)
 		end
 	end)
 end
@@ -94,7 +126,7 @@ frame.Size = UDim2.new(0, 232, 0, 256)
 frame.Position = UDim2.new(0.5, -116, 0.5, -128)
 frame.BackgroundColor3 = Color3.fromRGB(24, 27, 33)
 frame.BorderSizePixel = 2
-frame.BorderColor3 = Color3.fromRGB(130, 140, 160)
+frame.BorderColor3 = PALETTE_4[1]
 frame.Active = true
 frame.Visible = true
 frame.ZIndex = 10
@@ -110,7 +142,7 @@ dragBar.Size = UDim2.new(1, 0, 0, 30)
 dragBar.Position = UDim2.new(0, 0, 0, 0)
 dragBar.BackgroundColor3 = Color3.fromRGB(45, 50, 62)
 dragBar.BorderSizePixel = 0
-dragBar.Text = "  Ultra 挖掘擴大器 V0.2Ω"
+dragBar.Text = langText[7]
 dragBar.TextColor3 = Color3.fromRGB(255, 255, 255)
 dragBar.TextScaled = true
 dragBar.Font = Enum.Font.GothamBold
@@ -122,7 +154,12 @@ local dragCorner = Instance.new("UICorner")
 dragCorner.CornerRadius = UDim.new(0, 10)
 dragCorner.Parent = dragBar
 
--- 範圍區（上限 1000）
+-- 文字左右雙色漸層元件
+local textGradient = Instance.new("UIGradient")
+textGradient.Name = "TextDualColorGradient"
+textGradient.Rotation = 0
+textGradient.Parent = dragBar
+
 local box = Instance.new("TextBox")
 box.Name = "RangeBox"
 box.Size = UDim2.new(0.42, 0, 0, 34)
@@ -147,7 +184,7 @@ rangeBtn.Size = UDim2.new(0.46, 0, 0, 34)
 rangeBtn.Position = UDim2.new(0.49, 0, 0, 38)
 rangeBtn.BackgroundColor3 = Color3.fromRGB(210, 60, 60)
 rangeBtn.BorderSizePixel = 0
-rangeBtn.Text = "範圍：關"
+rangeBtn.Text = langText[2]
 rangeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 rangeBtn.TextScaled = true
 rangeBtn.Font = Enum.Font.GothamBold
@@ -158,7 +195,6 @@ local rangeBtnCorner = Instance.new("UICorner")
 rangeBtnCorner.CornerRadius = UDim.new(0, 6)
 rangeBtnCorner.Parent = rangeBtn
 
--- 速度/強度區（上限各 100）
 local speedBox = Instance.new("TextBox")
 speedBox.Name = "SpeedBox"
 speedBox.Size = UDim2.new(0.43, 0, 0, 32)
@@ -200,7 +236,7 @@ hintLabel.Name = "HintLabel"
 hintLabel.Size = UDim2.new(0.9, 0, 0, 20)
 hintLabel.Position = UDim2.new(0.05, 0, 0, 120)
 hintLabel.BackgroundTransparency = 1
-hintLabel.Text = "左：DrillSpeedPct / 右：DrillHardnessPct"
+hintLabel.Text = langText[5]
 hintLabel.TextColor3 = Color3.fromRGB(185, 195, 210)
 hintLabel.TextScaled = true
 hintLabel.Font = Enum.Font.Gotham
@@ -213,7 +249,7 @@ perfBtn.Size = UDim2.new(0.9, 0, 0, 44)
 perfBtn.Position = UDim2.new(0.05, 0, 0, 146)
 perfBtn.BackgroundColor3 = Color3.fromRGB(210, 60, 60)
 perfBtn.BorderSizePixel = 0
-perfBtn.Text = "速度/強度：關"
+perfBtn.Text = langText[4]
 perfBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 perfBtn.TextScaled = true
 perfBtn.Font = Enum.Font.GothamBold
@@ -229,12 +265,38 @@ statusLabel.Name = "StatusLabel"
 statusLabel.Size = UDim2.new(0.9, 0, 0, 36)
 statusLabel.Position = UDim2.new(0.05, 0, 0, 198)
 statusLabel.BackgroundTransparency = 1
-statusLabel.Text = "範圍上限 1000 / 速強上限 100 / 螢幕邊界限制"
+statusLabel.Text = langText[6]
 statusLabel.TextColor3 = Color3.fromRGB(155, 175, 200)
 statusLabel.TextScaled = true
 statusLabel.Font = Enum.Font.Gotham
 statusLabel.ZIndex = 11
 statusLabel.Parent = frame
+
+local colorProgress = 0
+local floatBtnOpenColor = Color3.fromRGB(45, 110, 210)
+local floatBtnClosedColor = Color3.fromRGB(90, 95, 110)
+
+RunService.RenderStepped:Connect(function(dt: number)
+	colorProgress = (colorProgress + dt * colorCycleSpeed) % #PALETTE_4
+	local idxA = math.floor(colorProgress) + 1
+	local idxB = (idxA % #PALETTE_4) + 1
+	local idxC = (idxB % #PALETTE_4) + 1
+	local alpha = colorProgress - math.floor(colorProgress)
+
+	local leftColor = PALETTE_4[idxA]:Lerp(PALETTE_4[idxB], alpha)
+	local rightColor = PALETTE_4[idxB]:Lerp(PALETTE_4[idxC], alpha)
+
+	frame.BorderColor3 = leftColor
+	dragBar.BackgroundColor3 = leftColor:Lerp(Color3.fromRGB(20, 22, 28), 0.65)
+
+	textGradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, leftColor:Lerp(Color3.fromRGB(255, 255, 255), 0.35)),
+		ColorSequenceKeypoint.new(1, rightColor:Lerp(Color3.fromRGB(255, 255, 255), 0.35)),
+	})
+
+	local targetFloatColor = frame.Visible and floatBtnOpenColor or floatBtnClosedColor
+	floatBtn.BackgroundColor3 = floatBtn.BackgroundColor3:Lerp(targetFloatColor, math.clamp(dt * 10, 0, 1))
+end)
 
 task.defer(function()
 	floatBtn.Position = clampToScreen(floatBtn, floatBtn.AbsolutePosition.X, floatBtn.AbsolutePosition.Y)
@@ -247,10 +309,7 @@ makeDraggable(dragBar, frame)
 floatBtn.MouseButton1Click:Connect(function()
 	frame.Visible = not frame.Visible
 	if frame.Visible then
-		floatBtn.BackgroundColor3 = Color3.fromRGB(45, 110, 210)
-		frame.Position = UDim2.new(0.5, -116, 0.5, -128)
-	else
-		floatBtn.BackgroundColor3 = Color3.fromRGB(90, 95, 110)
+		frame.Position = clampToScreen(frame, frame.AbsolutePosition.X, frame.AbsolutePosition.Y)
 	end
 end)
 
@@ -359,9 +418,7 @@ box.FocusLost:Connect(function()
 	end
 	box.Text = tostring(rangeValue)
 	if rangeEnabled then
-		rangeBtn.Text = "範圍：開 (" .. tostring(rangeValue) .. ")"
-	end
-	if rangeEnabled then
+		rangeBtn.Text = langText[1] .. " (" .. tostring(rangeValue) .. ")"
 		applyRangeOnce()
 	end
 end)
@@ -391,11 +448,11 @@ end)
 rangeBtn.MouseButton1Click:Connect(function()
 	rangeEnabled = not rangeEnabled
 	if rangeEnabled then
-		rangeBtn.Text = "範圍：開 (" .. tostring(rangeValue) .. ")"
+		rangeBtn.Text = langText[1] .. " (" .. tostring(rangeValue) .. ")"
 		rangeBtn.BackgroundColor3 = Color3.fromRGB(50, 170, 90)
 		applyRangeOnce()
 	else
-		rangeBtn.Text = "範圍：關"
+		rangeBtn.Text = langText[2]
 		rangeBtn.BackgroundColor3 = Color3.fromRGB(210, 60, 60)
 		restoreRangeParts()
 	end
@@ -404,11 +461,11 @@ end)
 perfBtn.MouseButton1Click:Connect(function()
 	perfEnabled = not perfEnabled
 	if perfEnabled then
-		perfBtn.Text = "速度/強度：開"
+		perfBtn.Text = langText[3]
 		perfBtn.BackgroundColor3 = Color3.fromRGB(50, 170, 90)
 		applyPerfOnce()
 	else
-		perfBtn.Text = "速度/強度：關"
+		perfBtn.Text = langText[4]
 		perfBtn.BackgroundColor3 = Color3.fromRGB(210, 60, 60)
 		restorePerfAttrs()
 	end
